@@ -57,7 +57,15 @@
     padding:32px 20px; text-align:center; cursor:pointer; transition:.2s;
     margin-bottom:18px;
   }
-  .upload-zone:active { border-color:#2e7d32; background:#f1f8e9; }
+  .upload-zone .pick-row { display:flex; gap:10px; margin-top:18px; }
+  .pick-btn {
+    flex:1; background:#f1f8e9; border:1.5px solid #a5d6a7; border-radius:12px;
+    padding:14px 8px; font-size:14px; font-weight:600; color:#1b5e20;
+    cursor:pointer; font-family:inherit; display:flex; flex-direction:column;
+    align-items:center; gap:5px; transition:.15s;
+  }
+  .pick-btn:active { background:#dcedc8; transform:translateY(1px); }
+  .pick-ico { font-size:24px; }
   .upload-zone .big { font-size:40px; }
   .upload-zone h3 { font-size:16px; color:#263238; margin-top:8px; }
   .upload-zone p { font-size:13px; color:#78909c; margin-top:5px; line-height:1.45; }
@@ -217,13 +225,22 @@
   <!-- Upload -->
   <div id="upload-section">
     <img id="preview" class="preview" alt="">
-    <div class="upload-zone" id="drop" onclick="document.getElementById('file').click()">
-      <div class="big">📸</div>
-      <h3>Fotografar / escolher a lista</h3>
-      <p>Tire uma foto da lista escrita à mão<br>que a IA transcreve e organiza tudo</p>
+    <div class="upload-zone" id="drop">
+      <div class="big">📋</div>
+      <h3>Adicionar sua lista</h3>
+      <p>Tire uma foto ou escolha uma imagem<br>que a IA transcreve e organiza tudo</p>
+      <div class="pick-row">
+        <button class="pick-btn" onclick="document.getElementById('file-cam').click()">
+          <span class="pick-ico">📷</span>Tirar foto
+        </button>
+        <button class="pick-btn" onclick="document.getElementById('file-gal').click()">
+          <span class="pick-ico">🖼️</span>Galeria
+        </button>
+      </div>
       <div class="hint">JPG, PNG · até 5 MB</div>
     </div>
-    <input type="file" id="file" accept="image/*" capture="environment" style="display:none" onchange="handleFile(event)">
+    <input type="file" id="file-cam" accept="image/*" capture="environment" style="display:none" onchange="handleFile(event)">
+    <input type="file" id="file-gal" accept="image/*" style="display:none" onchange="handleFile(event)">
     <button class="btn-primary" id="btn-read" style="display:none" onclick="readList()">✨ Ler a lista</button>
   </div>
 
@@ -508,7 +525,8 @@ function newList() {
   document.getElementById('btn-read').style.display = 'none';
   document.getElementById('upload-section').style.display = 'block';
   document.getElementById('sub-title').textContent = 'Fotografe sua lista e pronto';
-  document.getElementById('file').value = '';
+  document.getElementById('file-cam').value = '';
+  document.getElementById('file-gal').value = '';
 }
 
 load();
