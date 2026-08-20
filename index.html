@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1b5e20">
+<title>Lista Inteligente do Mercado</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #f5f7fa 0%, #e4e9ee 100%);
+    font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+    padding-bottom: 90px;
+  }
+
+  /* ===== HEADER ===== */
+  .header {
+    background: linear-gradient(135deg, #1b5e20 0%, #2e7d32 55%, #43a047 100%);
+    padding: 22px 18px 14px;
+    box-shadow: 0 4px 18px rgba(0,0,0,.18);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .hwrap { max-width: 520px; margin: 0 auto; }
+  .htop { display: flex; justify-content: space-between; align-items: center; }
+  .header h1 { color:#fff; font-size:19px; font-weight:700; letter-spacing:.3px; }
+  .header .sub { color:#a5d6a7; font-size:12px; margin-top:2px; }
+  .icon-btn {
+    background: rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.28);
+    color:#fff; border-radius:9px; padding:8px 12px; font-size:13px; cursor:pointer;
+    font-family:inherit;
+  }
+  .icon-btn:active { background: rgba(255,255,255,.32); }
+
+  .prog { margin-top:14px; }
+  .prog-lbl { display:flex; justify-content:space-between; margin-bottom:5px; font-size:12.5px; }
+  .prog-lbl span { color:#c8e6c9; }
+  .prog-lbl strong { color:#fff; }
+  .bar-bg { background: rgba(255,255,255,.2); border-radius:99px; height:7px; overflow:hidden; }
+  .bar-fill { height:100%; border-radius:99px; background:#a5d6a7; width:0%; transition:width .4s, background .3s; }
+
+  .filters { display:flex; gap:7px; margin-top:12px; overflow-x:auto; scrollbar-width:none; padding-bottom:3px; }
+  .filters::-webkit-scrollbar { display:none; }
+  .fbtn {
+    background: rgba(255,255,255,.15); color:#fff; border:none; border-radius:20px;
+    padding:6px 13px; font-size:12px; cursor:pointer; white-space:nowrap; font-family:inherit;
+  }
+  .fbtn.active { background:#fff; color:#1b5e20; font-weight:700; }
+
+  /* ===== CONTENT ===== */
+  .content { max-width:520px; margin:0 auto; padding:18px 16px 0; }
+
+  /* Upload zone */
+  .upload-zone {
+    background:#fff; border:2px dashed #c5cfd6; border-radius:16px;
+    padding:32px 20px; text-align:center; cursor:pointer; transition:.2s;
+    margin-bottom:18px;
+  }
+  .upload-zone:active { border-color:#2e7d32; background:#f1f8e9; }
+  .upload-zone .big { font-size:40px; }
+  .upload-zone h3 { font-size:16px; color:#263238; margin-top:8px; }
+  .upload-zone p { font-size:13px; color:#78909c; margin-top:5px; line-height:1.45; }
+  .upload-zone .hint { font-size:11.5px; color:#a0aeb8; margin-top:10px; }
+
+  .preview { max-width:100%; border-radius:12px; margin-bottom:14px; display:none; box-shadow:0 3px 12px rgba(0,0,0,.14); }
+
+  .btn-primary {
+    width:100%; background:linear-gradient(135deg,#2e7d32,#43a047); color:#fff;
+    border:none; border-radius:12px; padding:15px; font-size:15.5px; font-weight:600;
+    cursor:pointer; font-family:inherit; box-shadow:0 3px 10px rgba(46,125,50,.32);
+  }
+  .btn-primary:active { transform:translateY(1px); }
+  .btn-primary:disabled { background:#b0bec5; box-shadow:none; cursor:default; }
+  .btn-ghost {
+    width:100%; background:#fff; color:#546e7a; border:1.5px solid #cfd8dc;
+    border-radius:12px; padding:12px; font-size:14px; cursor:pointer; font-family:inherit;
+    margin-top:9px;
+  }
+
+  /* Loading */
+  .loading { text-align:center; padding:34px 20px; display:none; }
+  .spinner {
+    width:44px; height:44px; border:4px solid #e0e0e0; border-top-color:#2e7d32;
+    border-radius:50%; animation:spin .85s linear infinite; margin:0 auto 14px;
+  }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .loading p { color:#546e7a; font-size:14px; }
+  .loading small { color:#90a4ae; font-size:12px; display:block; margin-top:5px; }
+
+  .error {
+    background:#ffebee; border:1.5px solid #ef5350; color:#c62828;
+    border-radius:11px; padding:13px 15px; font-size:13.5px; margin-bottom:14px;
+    display:none; line-height:1.5;
+  }
+
+  .done-banner {
+    background:#fff9c4; border:2px solid #f9a825; border-radius:12px;
+    padding:14px; text-align:center; margin-bottom:18px;
+    font-size:15px; color:#e65100; font-weight:700; display:none;
+  }
+
+  /* ===== LIST ===== */
+  .cat-block { margin-bottom:22px; }
+  .cat-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:9px; }
+  .cat-label { color:#fff; border-radius:8px; padding:4px 12px; font-size:12.5px; font-weight:700; }
+  .cat-count { font-size:11.5px; color:#90a4ae; }
+
+  .items { display:flex; flex-direction:column; gap:7px; }
+  .item {
+    background:#fff; border:2px solid #e3e8eb; border-radius:12px;
+    padding:12px 15px; display:flex; align-items:center; gap:13px;
+    cursor:pointer; transition:.18s; box-shadow:0 1px 4px rgba(0,0,0,.06);
+    user-select:none;
+  }
+  .item.checked { opacity:.7; box-shadow:none; }
+  .cbox {
+    width:25px; height:25px; border-radius:8px; border:2.5px solid #b0bec5;
+    display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:.18s;
+  }
+  .cbox svg { display:none; }
+  .item.checked .cbox svg { display:block; }
+  .iname { font-size:14.5px; color:#212121; font-weight:500; flex:1; }
+  .item.checked .iname { text-decoration:line-through; color:#8a959c; font-weight:400; }
+  .inote {
+    font-size:10.5px; color:#e65100; background:#fff3e0; border-radius:4px;
+    padding:2px 6px; font-style:italic; margin-left:7px; white-space:nowrap;
+  }
+  .cart { font-size:17px; display:none; }
+  .item.checked .cart { display:block; }
+  .del { color:#cfd8dc; font-size:19px; padding:0 3px; }
+
+  /* category colors */
+  .c-limpeza  .cat-label{background:#2e7d32}
+  .c-limpeza  .item.checked{background:#e8f5e9;border-color:#66bb6a}
+  .c-limpeza  .item.checked .cbox{background:#2e7d32;border-color:#2e7d32}
+  .c-higiene  .cat-label{background:#1565c0}
+  .c-higiene  .item.checked{background:#e3f2fd;border-color:#42a5f5}
+  .c-higiene  .item.checked .cbox{background:#1565c0;border-color:#1565c0}
+  .c-mercearia .cat-label{background:#e65100}
+  .c-mercearia .item.checked{background:#fff3e0;border-color:#ffa726}
+  .c-mercearia .item.checked .cbox{background:#e65100;border-color:#e65100}
+  .c-frios    .cat-label{background:#00838f}
+  .c-frios    .item.checked{background:#e0f7fa;border-color:#26c6da}
+  .c-frios    .item.checked .cbox{background:#00838f;border-color:#00838f}
+  .c-hortifruti .cat-label{background:#558b2f}
+  .c-hortifruti .item.checked{background:#f1f8e9;border-color:#9ccc65}
+  .c-hortifruti .item.checked .cbox{background:#558b2f;border-color:#558b2f}
+  .c-outros   .cat-label{background:#5d4037}
+  .c-outros   .item.checked{background:#efebe9;border-color:#a1887f}
+  .c-outros   .item.checked .cbox{background:#5d4037;border-color:#5d4037}
+
+  /* ===== FAB / actions ===== */
+  .fab-bar {
+    position:fixed; bottom:0; left:0; right:0; background:rgba(255,255,255,.96);
+    backdrop-filter:blur(8px); border-top:1px solid #e0e6ea; padding:11px 16px;
+    display:none; gap:9px; z-index:90;
+  }
+  .fab-inner { max-width:520px; margin:0 auto; display:flex; gap:9px; }
+  .fab-bar button {
+    flex:1; border:none; border-radius:11px; padding:13px; font-size:14px;
+    font-weight:600; cursor:pointer; font-family:inherit;
+  }
+  .fab-new { background:#2e7d32; color:#fff; }
+  .fab-add { background:#eceff1; color:#37474f; }
+
+  /* ===== MODAL (config) ===== */
+  .modal-bg {
+    position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:200;
+    display:none; align-items:center; justify-content:center; padding:20px;
+  }
+  .modal {
+    background:#fff; border-radius:16px; padding:24px; max-width:420px; width:100%;
+    box-shadow:0 10px 40px rgba(0,0,0,.3);
+  }
+  .modal h2 { font-size:17px; color:#1b5e20; margin-bottom:8px; }
+  .modal p { font-size:13px; color:#607d8b; line-height:1.55; margin-bottom:14px; }
+  .modal input {
+    width:100%; border:1.5px solid #cfd8dc; border-radius:10px; padding:12px;
+    font-size:14px; font-family:monospace; margin-bottom:12px;
+  }
+  .modal input:focus { outline:none; border-color:#2e7d32; }
+  .modal a { color:#1565c0; }
+</style>
+</head>
+<body>
+
+<!-- ================= HEADER ================= -->
+<div class="header">
+  <div class="hwrap">
+    <div class="htop">
+      <div>
+        <h1>🛍️ Lista Inteligente</h1>
+        <div class="sub" id="sub-title">Fotografe sua lista e pronto</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="icon-btn" onclick="openConfig()" title="Configurar">⚙️</button>
+        <button class="icon-btn" onclick="resetAll()" title="Reiniciar">↺</button>
+      </div>
+    </div>
+    <div class="prog" id="prog-area" style="display:none">
+      <div class="prog-lbl">
+        <span id="prog-text">0 de 0 no carrinho</span>
+        <strong id="prog-pct">0%</strong>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" id="prog-bar"></div></div>
+    </div>
+    <div class="filters" id="filters"></div>
+  </div>
+</div>
+
+<!-- ================= CONTENT ================= -->
+<div class="content">
+
+  <div class="error" id="error"></div>
+
+  <!-- Upload -->
+  <div id="upload-section">
+    <img id="preview" class="preview" alt="">
+    <div class="upload-zone" id="drop" onclick="document.getElementById('file').click()">
+      <div class="big">📸</div>
+      <h3>Fotografar / escolher a lista</h3>
+      <p>Tire uma foto da lista escrita à mão<br>que a IA transcreve e organiza tudo</p>
+      <div class="hint">JPG, PNG · até 5 MB</div>
+    </div>
+    <input type="file" id="file" accept="image/*" capture="environment" style="display:none" onchange="handleFile(event)">
+    <button class="btn-primary" id="btn-read" style="display:none" onclick="readList()">✨ Ler a lista</button>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>Lendo sua lista…</p>
+    <small>Transcrevendo e organizando por categoria</small>
+  </div>
+
+  <!-- Result -->
+  <div class="done-banner" id="done-banner">🎉 Tudo no carrinho! Pode ir pro caixa!</div>
+  <div id="list-container"></div>
+</div>
+
+<!-- ================= BOTTOM BAR ================= -->
+<div class="fab-bar" id="fab-bar">
+  <div class="fab-inner">
+    <button class="fab-add" onclick="addManual()">+ Item</button>
+    <button class="fab-new" onclick="newList()">📸 Nova lista</button>
+  </div>
+</div>
+
+<!-- ================= CONFIG MODAL ================= -->
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <h2>🔑 Chave da API</h2>
+    <p>
+      Para a leitura automática, cole sua chave da Anthropic.<br>
+      Ela fica salva <strong>só no seu celular</strong> e nunca é enviada a outro lugar.<br>
+      Crie a sua em <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a>
+    </p>
+    <input type="password" id="apikey" placeholder="sk-ant-api03-..." autocomplete="off">
+    <button class="btn-primary" onclick="saveKey()">Salvar</button>
+    <button class="btn-ghost" onclick="closeConfig()">Cancelar</button>
+  </div>
+</div>
+
+<script>
+/* =====================================================
+   ESTADO
+   ===================================================== */
+let state = { items: [], filter: 'todos', title: '' };
+let imgBase64 = null, imgMime = null;
+
+const CATS = {
+  'Limpeza':      { emoji:'🧹', cls:'c-limpeza' },
+  'Higiene':      { emoji:'🧴', cls:'c-higiene' },
+  'Mercearia':    { emoji:'🛒', cls:'c-mercearia' },
+  'Frios':        { emoji:'🧀', cls:'c-frios' },
+  'Hortifruti':   { emoji:'🥬', cls:'c-hortifruti' },
+  'Outros':       { emoji:'📦', cls:'c-outros' }
+};
+
+/* =====================================================
+   PERSISTÊNCIA (localStorage)
+   ===================================================== */
+function save() {
+  try { localStorage.setItem('lista_mercado', JSON.stringify(state)); } catch(e){}
+}
+function load() {
+  try {
+    const d = localStorage.getItem('lista_mercado');
+    if (d) { state = JSON.parse(d); if (state.items.length) { render(); showListMode(); } }
+  } catch(e){}
+}
+function getKey() { try { return localStorage.getItem('anthropic_key') || ''; } catch(e){ return ''; } }
+
+/* =====================================================
+   CONFIG MODAL
+   ===================================================== */
+function openConfig() {
+  document.getElementById('apikey').value = getKey();
+  document.getElementById('modal-bg').style.display = 'flex';
+}
+function closeConfig() { document.getElementById('modal-bg').style.display = 'none'; }
+function saveKey() {
+  const k = document.getElementById('apikey').value.trim();
+  try { localStorage.setItem('anthropic_key', k); } catch(e){}
+  closeConfig();
+  showError('');
+}
+
+/* =====================================================
+   UPLOAD
+   ===================================================== */
+function handleFile(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (f.size > 5 * 1024 * 1024) { showError('Imagem muito grande (máx 5 MB). Tente uma foto menor.'); return; }
+  imgMime = f.type;
+  const r = new FileReader();
+  r.onload = () => {
+    imgBase64 = r.result.split(',')[1];
+    const p = document.getElementById('preview');
+    p.src = r.result; p.style.display = 'block';
+    document.getElementById('drop').style.display = 'none';
+    document.getElementById('btn-read').style.display = 'block';
+    showError('');
+  };
+  r.readAsDataURL(f);
+}
+
+/* =====================================================
+   LEITURA VIA IA
+   ===================================================== */
+const PROMPT = `Você recebe a foto de uma lista de compras escrita à mão em português brasileiro.
+
+Transcreva TODOS os itens e devolva SOMENTE um JSON válido, sem markdown, sem crases, sem explicação, neste formato:
+
+{"titulo":"Lista de DD/MM","itens":[{"nome":"Sabão em pó","categoria":"Limpeza","obs":""}]}
+
+Regras:
+- "categoria" deve ser exatamente uma destas: Limpeza, Higiene, Mercearia, Frios, Hortifruti, Outros
+- "obs" recebe anotações do tipo "tem 2", "precisa", quantidades. Se não houver, use "".
+- Corrija a ortografia dos nomes dos produtos (ex.: "sabao roupa" -> "Sabão Roupa").
+- Não invente itens que não estejam na foto.
+- Se a foto tiver duas colunas, leia as duas.`;
+
+async function readList() {
+  const key = getKey();
+  if (!key) { openConfig(); return; }
+  if (!imgBase64) return;
+
+  document.getElementById('upload-section').style.display = 'none';
+  document.getElementById('loading').style.display = 'block';
+  showError('');
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-5-20250929',
+        max_tokens: 2000,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type:'base64', media_type: imgMime, data: imgBase64 } },
+            { type: 'text', text: PROMPT }
+          ]
+        }]
+      })
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(()=>({}));
+      throw new Error(err?.error?.message || ('Erro ' + res.status));
+    }
+
+    const data = await res.json();
+    let txt = data.content.filter(c => c.type === 'text').map(c => c.text).join('').trim();
+    txt = txt.replace(/^```(json)?/i,'').replace(/```$/,'').trim();
+    const parsed = JSON.parse(txt);
+
+    state.title = parsed.titulo || 'Minha lista';
+    state.items = (parsed.itens || []).map((it, i) => ({
+      id: Date.now() + i,
+      nome: it.nome,
+      categoria: CATS[it.categoria] ? it.categoria : 'Outros',
+      obs: it.obs || '',
+      ok: false
+    }));
+
+    if (!state.items.length) throw new Error('Nenhum item foi identificado. Tente uma foto mais nítida.');
+
+    save(); render(); showListMode();
+
+  } catch (e) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('upload-section').style.display = 'block';
+    showError('Não consegui ler: ' + e.message);
+  }
+}
+
+function showError(msg) {
+  const el = document.getElementById('error');
+  el.textContent = msg;
+  el.style.display = msg ? 'block' : 'none';
+}
+
+function showListMode() {
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('upload-section').style.display = 'none';
+  document.getElementById('prog-area').style.display = 'block';
+  document.getElementById('fab-bar').style.display = 'block';
+  document.getElementById('sub-title').textContent = state.title || 'Minha lista';
+}
+
+/* =====================================================
+   RENDER
+   ===================================================== */
+function render() {
+  const used = Object.keys(CATS).filter(c => state.items.some(i => i.categoria === c));
+
+  // filtros
+  const fdiv = document.getElementById('filters');
+  fdiv.innerHTML = '<button class="fbtn' + (state.filter==='todos'?' active':'') + '" onclick="setFilter(\'todos\')">📋 Todos</button>' +
+    used.map(c => '<button class="fbtn' + (state.filter===c?' active':'') + '" onclick="setFilter(\''+c+'\')">'+CATS[c].emoji+' '+c+'</button>').join('');
+
+  // listas
+  const cont = document.getElementById('list-container');
+  const cats = state.filter === 'todos' ? used : [state.filter];
+  cont.innerHTML = cats.map(cat => {
+    const its = state.items.filter(i => i.categoria === cat);
+    const done = its.filter(i => i.ok).length;
+    return '<div class="cat-block ' + CATS[cat].cls + '">' +
+      '<div class="cat-head"><span class="cat-label">'+CATS[cat].emoji+' '+cat+'</span>' +
+      '<span class="cat-count">'+done+'/'+its.length+'</span></div><div class="items">' +
+      its.map(i =>
+        '<div class="item'+(i.ok?' checked':'')+'" onclick="toggle('+i.id+')">' +
+        '<div class="cbox"><svg width="13" height="13" viewBox="0 0 14 14" fill="none"><path d="M2 7L6 11L12 3" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>' +
+        '<span class="iname">'+esc(i.nome)+(i.obs?'<span class="inote">⚠️ '+esc(i.obs)+'</span>':'')+'</span>' +
+        '<span class="cart">🛒</span>' +
+        '<span class="del" onclick="event.stopPropagation();removeItem('+i.id+')">×</span></div>'
+      ).join('') + '</div></div>';
+  }).join('');
+
+  updateProgress();
+}
+
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function updateProgress() {
+  const t = state.items.length, c = state.items.filter(i => i.ok).length;
+  const pct = t ? Math.round(c / t * 100) : 0;
+  document.getElementById('prog-text').textContent = c + ' de ' + t + ' no carrinho';
+  document.getElementById('prog-pct').textContent = pct + '%';
+  const bar = document.getElementById('prog-bar');
+  bar.style.width = pct + '%';
+  bar.style.background = pct === 100 ? '#ffeb3b' : '#a5d6a7';
+  document.getElementById('done-banner').style.display = (pct === 100 && t) ? 'block' : 'none';
+}
+
+/* =====================================================
+   AÇÕES
+   ===================================================== */
+function toggle(id) {
+  const i = state.items.find(x => x.id === id);
+  if (i) { i.ok = !i.ok; save(); render(); }
+}
+function removeItem(id) {
+  state.items = state.items.filter(x => x.id !== id);
+  save(); render();
+}
+function setFilter(c) { state.filter = c; render(); }
+function resetAll() {
+  state.items.forEach(i => i.ok = false);
+  save(); render();
+}
+function addManual() {
+  const n = prompt('Nome do item:');
+  if (!n || !n.trim()) return;
+  const cs = Object.keys(CATS);
+  const c = prompt('Categoria:\n' + cs.map((x,i)=>(i+1)+') '+x).join('\n'), '3');
+  const cat = cs[(parseInt(c)||6) - 1] || 'Outros';
+  state.items.push({ id: Date.now(), nome: n.trim(), categoria: cat, obs: '', ok: false });
+  save(); render(); showListMode();
+}
+function newList() {
+  if (!confirm('Começar uma nova lista? A atual será apagada.')) return;
+  state = { items: [], filter: 'todos', title: '' };
+  imgBase64 = null;
+  save();
+  document.getElementById('list-container').innerHTML = '';
+  document.getElementById('filters').innerHTML = '';
+  document.getElementById('prog-area').style.display = 'none';
+  document.getElementById('fab-bar').style.display = 'none';
+  document.getElementById('done-banner').style.display = 'none';
+  document.getElementById('preview').style.display = 'none';
+  document.getElementById('drop').style.display = 'block';
+  document.getElementById('btn-read').style.display = 'none';
+  document.getElementById('upload-section').style.display = 'block';
+  document.getElementById('sub-title').textContent = 'Fotografe sua lista e pronto';
+  document.getElementById('file').value = '';
+}
+
+load();
+</script>
+</body>
+</html>
