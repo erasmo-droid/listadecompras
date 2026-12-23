@@ -237,7 +237,7 @@
           <span class="pick-ico">🖼️</span>Galeria
         </button>
       </div>
-      <div class="hint">JPG, PNG · até 5 MB</div>
+      <div class="hint">JPG, PNG · até 5 MB · v3</div>
     </div>
     <input type="file" id="file-cam" accept="image/*" capture="environment" style="display:none" onchange="handleFile(event)">
     <input type="file" id="file-gal" accept="image/*" style="display:none" onchange="handleFile(event)">
@@ -248,7 +248,7 @@
   <div class="loading" id="loading">
     <div class="spinner"></div>
     <p>Lendo sua lista…</p>
-    <small>Transcrevendo e organizando por categoria</small>
+    <small id="loading-status">Transcrevendo e organizando por categoria</small>
   </div>
 
   <!-- Result -->
@@ -286,8 +286,13 @@
 let state = { items: [], filter: 'todos', title: '' };
 let imgBase64 = null, imgMime = null;
 
-/* Modelo do Gemini (camada gratuita) */
-const MODEL = 'gemini-3.6-flash';
+/* Modelos do Gemini, em ordem de tentativa (camada gratuita).
+   Se o primeiro estiver sobrecarregado, o app tenta o seguinte. */
+const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3.6-flash'];
+
+/* Tentativas por modelo e espera entre elas (backoff) */
+const TENTATIVAS = 3;
+const espera = ms => new Promise(r => setTimeout(r, ms));
 
 const CATS = {
   'Limpeza':      { emoji:'🧹', cls:'c-limpeza' },
@@ -373,33 +378,55 @@ async function readList() {
   showError('');
 
   try {
-    const res = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent?key=' + encodeURIComponent(key),
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { inline_data: { mime_type: imgMime, data: imgBase64 } },
-              { text: PROMPT }
-            ]
-          }],
-          generationConfig: {
-            temperature: 0,
-            maxOutputTokens: 4096,
-            responseMimeType: 'application/json'
-          }
-        })
+    const corpo = JSON.stringify({
+      contents: [{
+        parts: [
+          { inline_data: { mime_type: imgMime, data: imgBase64 } },
+          { text: PROMPT }
+        ]
+      }],
+      generationConfig: {
+        temperature: 0,
+        maxOutputTokens: 4096,
+        responseMimeType: 'application/json'
       }
-    );
+    });
 
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err?.error?.message || ('Erro ' + res.status));
+    let data = null, ultimoErro = null;
+
+    busca:
+    for (const modelo of MODELS) {
+      for (let t = 1; t <= TENTATIVAS; t++) {
+        try {
+          const res = await fetch(
+            'https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent?key=' + encodeURIComponent(key),
+            { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corpo }
+          );
+
+          if (res.ok) { data = await res.json(); break busca; }
+
+          const err = await res.json().catch(() => ({}));
+          const msg = err?.error?.message || ('Erro ' + res.status);
+          ultimoErro = msg;
+
+          // 503/429/500 = sobrecarga ou limite: vale esperar e repetir
+          const vaiRepetir = [429, 500, 503].includes(res.status);
+          if (!vaiRepetir) break; // 400/403/404: trocar de modelo não ajuda aqui
+
+          if (t < TENTATIVAS) {
+            setStatus('Servidor ocupado. Tentando de novo (' + t + '/' + (TENTATIVAS - 1) + ')…');
+            await espera(2000 * t); // 2s, 4s
+          }
+        } catch (e) {
+          ultimoErro = e.message;
+          if (t < TENTATIVAS) await espera(2000 * t);
+        }
+      }
+      if (!data) setStatus('Tentando outro modelo…');
     }
 
-    const data = await res.json();
+    if (!data) throw new Error(ultimoErro || 'Não foi possível contatar o serviço.');
+
     const cand = data?.candidates?.[0];
     if (!cand) throw new Error('A IA não retornou resposta. Tente outra foto.');
     let txt = (cand.content?.parts || []).map(p => p.text || '').join('').trim();
@@ -422,8 +449,26 @@ async function readList() {
   } catch (e) {
     document.getElementById('loading').style.display = 'none';
     document.getElementById('upload-section').style.display = 'block';
-    showError('Não consegui ler: ' + e.message);
+    showError(mensagemAmigavel(e.message));
   }
+}
+
+function setStatus(txt) {
+  const el = document.getElementById('loading-status');
+  if (el) el.textContent = txt;
+}
+
+function mensagemAmigavel(msg) {
+  const m = (msg || '').toLowerCase();
+  if (m.includes('high demand') || m.includes('overloaded') || m.includes('unavailable'))
+    return 'O servidor do Gemini está sobrecarregado agora. Já tentei algumas vezes — espere 1 ou 2 minutos e toque em "Ler a lista" de novo.';
+  if (m.includes('quota') || m.includes('rate limit') || m.includes('resource_exhausted'))
+    return 'Você atingiu o limite de leituras por minuto. Espere cerca de 1 minuto e tente de novo.';
+  if (m.includes('api key') || m.includes('api_key') || m.includes('permission') || m.includes('unauthorized'))
+    return 'A chave parece inválida ou sem permissão. Toque em ⚙️ e confira a chave do Google AI Studio.';
+  if (m.includes('no longer available') || m.includes('not found'))
+    return 'O modelo mudou de nome. Me avise para atualizar o app.';
+  return 'Não consegui ler: ' + msg;
 }
 
 function showError(msg) {
