@@ -237,7 +237,7 @@
           <span class="pick-ico">🖼️</span>Galeria
         </button>
       </div>
-      <div class="hint">JPG, PNG · até 5 MB · v3</div>
+      <div class="hint">JPG, PNG · até 5 MB · v4</div>
     </div>
     <input type="file" id="file-cam" accept="image/*" capture="environment" style="display:none" onchange="handleFile(event)">
     <input type="file" id="file-gal" accept="image/*" style="display:none" onchange="handleFile(event)">
@@ -288,7 +288,38 @@ let imgBase64 = null, imgMime = null;
 
 /* Modelos do Gemini, em ordem de tentativa (camada gratuita).
    Se o primeiro estiver sobrecarregado, o app tenta o seguinte. */
-const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3.6-flash'];
+/* Modelos preferidos, em ordem. Se nenhum existir na chave,
+   o app descobre sozinho um modelo compatível. */
+const PREFERIDOS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-3.6-flash'];
+let MODELS = PREFERIDOS.slice();
+
+/* Pergunta ao Google quais modelos a chave realmente tem */
+async function descobrirModelos(key) {
+  try {
+    const res = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key) + '&pageSize=200');
+    if (!res.ok) return;
+    const data = await res.json();
+    const nomes = (data.models || [])
+      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map(m => (m.name || '').replace('models/', ''))
+      // só modelos de uso geral; fora áudio, imagem, vídeo, TTS, embedding
+      .filter(n => !/tts|audio|image|video|embedding|transcribe|live|translate/i.test(n));
+
+    if (!nomes.length) return;
+
+    // ordena: flash primeiro (mais rápido e na camada gratuita), depois o resto
+    const flash = nomes.filter(n => /flash/i.test(n) && !/lite/i.test(n));
+    const lite  = nomes.filter(n => /flash/i.test(n) && /lite/i.test(n));
+    const resto = nomes.filter(n => !/flash/i.test(n));
+
+    // mantém os preferidos que existirem, na frente
+    const existentes = new Set(nomes);
+    const frente = PREFERIDOS.filter(p => existentes.has(p));
+
+    MODELS = [...new Set([...frente, ...flash, ...lite, ...resto])].slice(0, 6);
+  } catch (e) { /* mantém a lista padrão */ }
+}
 
 /* Tentativas por modelo e espera entre elas (backoff) */
 const TENTATIVAS = 3;
@@ -376,6 +407,8 @@ async function readList() {
   document.getElementById('upload-section').style.display = 'none';
   document.getElementById('loading').style.display = 'block';
   showError('');
+  setStatus('Verificando modelos disponíveis…');
+  await descobrirModelos(key);
 
   try {
     const corpo = JSON.stringify({
@@ -398,6 +431,7 @@ async function readList() {
     for (const modelo of MODELS) {
       for (let t = 1; t <= TENTATIVAS; t++) {
         try {
+          if (t === 1) setStatus('Lendo com ' + modelo + '…');
           const res = await fetch(
             'https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent?key=' + encodeURIComponent(key),
             { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corpo }
